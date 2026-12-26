@@ -8,20 +8,27 @@ on:
 permissions:
   contents: read
 
+# A single watcher runs continuously and restarts when the schedule fires again.
 concurrency:
   group: orya-notifications
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
-  ping:
+  watch:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 360
     steps:
-      - name: Trigger Orya push cron
+      - name: Check received crypto every minute (continuous watcher)
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
         run: |
-          curl -fsS --max-time 75 \
-            -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" \
-            "https://orya-azure.vercel.app/api/notifications/cron" \
-            > /dev/null
-
-# keepalive 2026-12-26T01:33:16Z
+          # GitHub's 5-minute schedule is unreliable; a single job loops for up to 5h45m so
+          # received-crypto pushes still arrive within ~1 minute while the app is closed.
+          end=$((SECONDS + 20700))
+          while [ $SECONDS -lt $end ]; do
+            curl -fsS --max-time 55 \
+              -H "Authorization: Bearer ${CRON_SECRET}" \
+              "https://orya-azure.vercel.app/api/notifications/cron" \
+              > /dev/null || true
+            sleep 60
+          done
