@@ -18,17 +18,17 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 360
     steps:
-      - name: Check received crypto every minute (continuous watcher)
+      - name: Check received crypto every 20 seconds (continuous watcher)
         env:
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
         run: |
           # GitHub's 5-minute schedule is unreliable; a single job loops for up to 5h45m so
-          # received-crypto pushes still arrive within ~1 minute while the app is closed.
+          # received-crypto pushes still arrive within ~20-30 seconds while the app is closed.
           end=$((SECONDS + 20700))
           while [ $SECONDS -lt $end ]; do
             curl -fsS --max-time 55 \
               -H "Authorization: Bearer ${CRON_SECRET}" \
               "https://orya-azure.vercel.app/api/notifications/cron" \
               > /dev/null || true
-            sleep 60
+            sleep 20
           done
